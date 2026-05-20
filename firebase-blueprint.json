@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "staff", "head_buildings", "head_media"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Meeting room or space details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "capacity": { "type": "number" },
+        "image": { "type": "string" },
+        "facilities": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["name", "capacity"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Room booking request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "bookerName": { "type": "string" },
+        "department": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "purpose": { "type": "string" },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "review_buildings", "review_media", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "requestedAmenities": { 
+          "type": "array", 
+          "items": { 
+            "type": "object", 
+            "properties": {
+              "name": { "type": "string" },
+              "quantity": { "type": "number" }
+            }
+          } 
+        },
+        "adminComment": { "type": "string" },
+        "buildingsReviewer": { "type": "string" },
+        "mediaReviewer": { "type": "string" }
+      },
+      "required": ["roomId", "userId", "startDate", "endDate", "status", "bookerName", "department"]
+    },
+    "Amenity": {
+      "title": "Amenity",
+      "description": "Facility or equipment available in rooms",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "icon": { "type": "string" }
+      },
+      "required": ["name"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/rooms/{roomId}": {
+      "schema": "Room",
+      "description": "Available rooms"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Booking requests"
+    },
+    "/amenities/{amenityId}": {
+      "schema": "Amenity",
+      "description": "Global list of facilities/amenities"
+    }
+  }
+}

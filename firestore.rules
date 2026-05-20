@@ -1,0 +1,109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, email, displayName, photoURL, role, createdAt
+    //
+    // Collection: rooms
+    // Fields: name, description, capacity, image, facilities
+    //
+    // Collection: bookings
+    // Fields: roomId, roomName, userId, userName, userEmail, purpose, startDate, endDate, status, createdAt, adminComment
+    //
+    // Collection: amenities
+    // Fields: name, icon
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (request.auth.token.email == "nanthawudnoi@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isApprover() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['head_buildings', 'head_media']
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // User Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt']) &&
+               data.uid is string && data.email is string && isValidEmail(data.email) &&
+               data.role in ['admin', 'staff', 'head_buildings', 'head_media'];
+      }
+
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'staff' || isAdmin());
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role && isValidUser(request.resource.data));
+    }
+
+    // Room Rules
+    match /rooms/{roomId} {
+      function isValidRoom(data) {
+        return data.keys().hasAll(['name', 'capacity']) &&
+               data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+               data.capacity is number && data.capacity > 0;
+      }
+
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidRoom(request.resource.data);
+    }
+
+    // Booking Rules
+    match /bookings/{bookingId} {
+      function isValidBooking(data) {
+        return data.keys().hasAll(['roomId', 'userId', 'startDate', 'endDate', 'status', 'bookerName', 'department', 'phoneNumber']) &&
+               data.roomId is string && data.userId is string &&
+               data.bookerName is string && data.bookerName.size() > 0 &&
+               data.department is string && data.department.size() > 0 &&
+               data.phoneNumber is string && data.phoneNumber.size() > 0 &&
+               isValidDateString(data.startDate) && isValidDateString(data.endDate) &&
+               data.status in ['pending', 'review_buildings', 'review_media', 'approved', 'rejected'];
+      }
+
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.userId && 
+                    request.resource.data.status == 'pending' && isValidBooking(request.resource.data);
+      allow update: if isApprover() && isValidBooking(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Amenity Rules
+    match /amenities/{amenityId} {
+      function isValidAmenity(data) {
+        return data.keys().hasAll(['name']) &&
+               data.name is string && data.name.size() > 0 && data.name.size() < 100;
+      }
+
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidAmenity(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
